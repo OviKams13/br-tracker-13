@@ -1,0 +1,10 @@
+# Local working files (never committed)
+a.*
+
+# Generated
+.next
+out
+build
+next-env.d.ts
+package-lock.json
+drizzle
