@@ -1,0 +1,64 @@
+@import "tailwindcss" source("../");
+
+/*
+ * Design tokens: Execution Context §4.
+ * `static` keeps every variable in the CSS, also the ones only read with var().
+ */
+@theme static {
+  --color-page: #0d1117;
+  --color-header: #010409;
+  --color-surface: #151b23;
+  --color-border: #3d444d;
+  --color-text: #f0f6fc;
+  --color-muted: #9198a1;
+  --color-link: #4493f8;
+  --color-accent: #1f6feb;
+  --color-tab: #f78166;
+  --color-primary: #238636;
+  --color-button: #212830;
+  --color-danger: #f85149;
+
+  /* The 7 greens. Level 0 is an empty square: `surface`. */
+  --color-level-1: #033a16;
+  --color-level-2: #0e5322;
+  --color-level-3: #196c2e;
+  --color-level-4: #248639;
+  --color-level-5: #2ea043;
+  --color-level-6: #42ba54;
+  --color-level-7: #56d364;
+
+  /* Session colours, by `sessions.color` */
+  --color-session-0: #db61a2;
+  --color-session-1: #4493f8;
+  --color-session-2: #e3b341;
+  --color-session-3: #f1e05a;
+  --color-session-4: #ab7df8;
+  --color-session-5: #39c5cf;
+  --color-session-6: #f0f6fc;
+  --color-session-7: #f78166;
+  --color-session-8: #7ee787;
+  --color-session-9: #8b949e;
+
+  --font-sans:
+    -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+
+  --radius-md: 6px;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-text);
+  }
+
+  /* Default colour of every `border` utility */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+}
