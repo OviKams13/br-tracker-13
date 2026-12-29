@@ -1,0 +1,100 @@
+/**
+ * The only file allowed to do date and time-zone work (Execution Context §3).
+ *
+ * A day is always a string `YYYY-MM-DD`. A local date and time is a string
+ * `YYYY-MM-DD HH:MM:SS`, the format of a `timestamp` column without time zone.
+ * Day arithmetic goes through UTC only, so the time zone of the machine
+ * running the code never changes a result.
+ */
+
+export const DEFAULT_TIME_ZONE = "Africa/Lubumbashi";
+
+/** Before this hour, a check can still be moved to the day before (D-05). */
+const EARLY_HOURS_END = 4;
+
+const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type LocalNow = {
+  /** `YYYY-MM-DD` */
+  day: string;
+  /** `YYYY-MM-DD HH:MM:SS` */
+  dateTime: string;
+};
+
+function toUtcMs(day: string): number | null {
+  const match = DAY_PATTERN.exec(day);
+  if (!match) return null;
+  const [year, month, date] = match.slice(1).map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, date));
+  // Date.UTC rolls February 30 over to March: refuse what does not round-trip.
+  return utc.toISOString().slice(0, 10) === day ? utc.getTime() : null;
+}
+
+function requireUtcMs(day: string): number {
+  const ms = toUtcMs(day);
+  if (ms === null) throw new RangeError(`Invalid day: ${day}`);
+  return ms;
+}
+
+export function isDay(value: string): boolean {
+  return toUtcMs(value) !== null;
+}
+
+export function addDays(day: string, count: number): string {
+  return new Date(requireUtcMs(day) + count * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** Number of days from `from` to `to`, negative if `to` is earlier. */
+export function diffDays(from: string, to: string): number {
+  return (requireUtcMs(to) - requireUtcMs(from)) / DAY_MS;
+}
+
+/** 0 = Sunday, the first row of the graph. */
+export function weekday(day: string): number {
+  return new Date(requireUtcMs(day)).getUTCDay();
+}
+
+export function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Checks the value sent by the device; falls back to the default zone. */
+export function resolveTimeZone(value: string | null | undefined): string {
+  return value && isTimeZone(value) ? value : DEFAULT_TIME_ZONE;
+}
+
+/** The server clock (`now`) seen in the time zone of the device (D-04). */
+export function localNow(timeZone: string, now: Date = new Date()): LocalNow {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)!.value;
+
+  const day = `${part("year")}-${part("month")}-${part("day")}`;
+  return {
+    day,
+    dateTime: `${day} ${part("hour")}:${part("minute")}:${part("second")}`,
+  };
+}
+
+/** True from 00:00 to 03:59. */
+export function isEarlyHours(dateTime: string): boolean {
+  return Number(dateTime.slice(11, 13)) < EARLY_HOURS_END;
+}
