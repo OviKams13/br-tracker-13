@@ -153,3 +153,6 @@ export function secondsUntilNextDay(dateTime: string): number {
   const [hours, minutes, seconds] = dateTime.slice(11).split(":").map(Number);
   return DAY_MS / 1000 - (hours * 3600 + minutes * 60 + seconds);
 }
+
+/** "Dec", the month labels of the graph */
+export const formatMonthShort = formatter({ month: "short" });
