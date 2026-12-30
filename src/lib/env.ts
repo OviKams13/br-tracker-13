@@ -34,3 +34,17 @@ export function databaseEnv(source: EnvSource = process.env) {
 export function migrationEnv(source: EnvSource = process.env) {
   return parseEnv(migrationSchema, source);
 }
+
+const accessSchema = z.object({
+  ACCESS_CODE: z
+    .string({ error: "must be set" })
+    .min(16, "must have at least 16 characters"),
+  ACCESS_COOKIE_SECRET: z
+    .string({ error: "must be set" })
+    .min(32, "must have at least 32 characters"),
+});
+
+/** What the access code needs (F1). */
+export function accessEnv(source: EnvSource = process.env) {
+  return parseEnv(accessSchema, source);
+}
