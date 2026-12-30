@@ -25,7 +25,10 @@ export type TodayView =
   | { state: "in-phase"; phaseName: string; sessions: TodaySession[] };
 
 /** The app phase that holds `day`: two phases never share one. */
-async function phaseOn(db: Db, day: string): Promise<PhaseRow | undefined> {
+export async function phaseOn(
+  db: Db,
+  day: string,
+): Promise<PhaseRow | undefined> {
   const [row] = await db
     .select()
     .from(phases)
@@ -39,7 +42,7 @@ async function phaseOn(db: Db, day: string): Promise<PhaseRow | undefined> {
 }
 
 /** E-01: the sessions of one day, whatever its phase. */
-async function listOfDay(db: Db, day: string) {
+export async function listOfDay(db: Db, day: string) {
   const phase = await phaseOn(db, day);
   return phase ? listSessions(db, phase.id, day) : [];
 }
