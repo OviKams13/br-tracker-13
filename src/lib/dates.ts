@@ -98,3 +98,47 @@ export function localNow(timeZone: string, now: Date = new Date()): LocalNow {
 export function isEarlyHours(dateTime: string): boolean {
   return Number(dateTime.slice(11, 13)) < EARLY_HOURS_END;
 }
+
+/** The cookie that carries the time zone of the device. */
+export const TIME_ZONE_COOKIE = "br_tz";
+
+function formatter(options: Intl.DateTimeFormatOptions) {
+  // A day has no time zone: UTC in, UTC out.
+  const format = new Intl.DateTimeFormat("en-US", {
+    ...options,
+    timeZone: "UTC",
+  });
+  return (day: string) => format.format(requireUtcMs(day));
+}
+
+/** "October 12, 2026" */
+export const formatLongDay = formatter({
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+
+/** "Tuesday, December 29, 2026" */
+export const formatWeekdayDay = formatter({
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+
+/** "Dec 14, 2026" */
+export const formatShortDay = formatter({
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+});
+
+/** "Dec 30" */
+export const formatMonthDay = formatter({ month: "short", day: "numeric" });
+
+/** "Mar 2 to Jul 26, 2026"; both years when they differ. */
+export function formatDayRange(from: string, to: string): string {
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  const start = sameYear ? formatMonthDay(from) : formatShortDay(from);
+  return `${start} to ${formatShortDay(to)}`;
+}

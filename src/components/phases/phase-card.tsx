@@ -1,0 +1,269 @@
+"use client";
+
+/** The current or planned app phase: its list, its editor, end and cancel. */
+import { type FormEvent, useRef, useState, useTransition } from "react";
+import {
+  cancelPhaseAction,
+  endPhaseAction,
+  savePhaseAction,
+} from "@/app/(app)/phases/actions";
+import {
+  dangerButton,
+  greyButton,
+  primaryButton,
+  textField,
+} from "@/components/buttons";
+import { formatLongDay, formatMonthDay } from "@/lib/dates";
+import {
+  effectiveDay,
+  firstUnusedColor,
+  MAX_NAME_LENGTH,
+  startMessage,
+} from "@/lib/phase-rules";
+import type { ActivePhase } from "@/services/overview";
+import { runAction } from "./run-action";
+import { type DraftItem, SessionList } from "./session-list";
+import { SessionNames } from "./session-names";
+
+type Props = { phase: ActivePhase; today: string };
+
+type Draft = {
+  name: string;
+  startDate: string;
+  items: DraftItem[];
+  /** The list the draft was made from */
+  base: ActivePhase["open"];
+};
+
+export function PhaseCard({ phase, today }: Props) {
+  const planned = phase.startDate > today;
+  const editable = phase.endDate === null || phase.endDate > today;
+  const [draft, setDraft] = useState<Draft>();
+  const [error, setError] = useState<string>();
+  const [pending, startTransition] = useTransition();
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  const send = (
+    action: () => Promise<{ error?: string }>,
+    done?: () => void,
+  ) => {
+    startTransition(async () => {
+      const result = await runAction(action);
+      // Part of the same transition as the new data of the page: the editor
+      // closes when the saved list is there, not before.
+      startTransition(() => {
+        setError(result.error);
+        if (!result.error) done?.();
+      });
+    });
+  };
+
+  const edit = () => {
+    setError(undefined);
+    setDraft({
+      name: phase.name,
+      startDate: phase.startDate,
+      items: phase.open.map(({ id, name, color }) => ({
+        key: id,
+        id,
+        name,
+        color,
+      })),
+      base: phase.open,
+    });
+  };
+
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (!draft) return;
+    send(
+      () =>
+        savePhaseAction({
+          phaseId: phase.id,
+          name: draft.name,
+          startDate: draft.startDate,
+          sessions: draft.items.map(({ id, name, replaced }) => ({
+            id,
+            name,
+            replaced,
+          })),
+          base: draft.base.map(({ id, name }) => ({ id, name })),
+        }),
+      () => setDraft(undefined),
+    );
+  };
+
+  /** When a change of this item would take effect, in words. */
+  const startOf = (item: DraftItem, start: string) => {
+    const row = draft?.base.find((r) => r.id === item.id);
+    const checked = row?.checkedToday ?? false;
+    let day = effectiveDay(today, start, checked);
+    // A session that has not started yet cannot change before it does.
+    if (row && start <= today && row.activeFrom > day) day = row.activeFrom;
+    return startMessage(day, today, checked);
+  };
+
+  const note = (item: DraftItem) => {
+    if (!draft) return null;
+    const row = draft.base.find((r) => r.id === item.id);
+    if (!row || row.name !== item.name.trim()) {
+      return `${startOf(item, draft.startDate)}. Past days will not change.`;
+    }
+    // Saved earlier, waiting for its day.
+    return !planned && row.activeFrom > today
+      ? startMessage(row.activeFrom, today, false)
+      : null;
+  };
+
+  const subtitle = planned
+    ? [`Starts ${formatLongDay(phase.startDate)}`]
+    : [
+        `Started ${formatLongDay(phase.startDate)}`,
+        `Day ${phase.dayNumber}`,
+        `${phase.completed} ${phase.completed === 1 ? "session" : "sessions"} completed`,
+      ];
+  if (phase.endDate === today) subtitle.push("Ends today");
+  else if (phase.endDate) {
+    subtitle.push(`Ends ${formatMonthDay(phase.endDate)}`);
+  }
+
+  return (
+    <form onSubmit={save}>
+      <section className="rounded-md border">
+        <div className="bg-surface flex flex-wrap items-center justify-between gap-3 rounded-t-md border-b p-4">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              {phase.name}
+              <span className="text-level-7 border-level-7 rounded-full border px-2 text-xs leading-5 font-semibold">
+                {planned
+                  ? `Starts ${formatMonthDay(phase.startDate)}`
+                  : "Current"}
+              </span>
+            </h2>
+            <p className="text-muted text-sm">{subtitle.join(" · ")}</p>
+          </div>
+          {!draft && editable && (
+            <div className="flex gap-2">
+              <button type="button" className={greyButton} onClick={edit}>
+                Edit sessions
+              </button>
+              <button
+                type="button"
+                className={dangerButton}
+                disabled={pending}
+                onClick={() =>
+                  planned
+                    ? send(() => cancelPhaseAction(phase.id))
+                    : dialog.current?.showModal()
+                }
+              >
+                {planned ? "Cancel phase" : "End phase"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {draft ? (
+          <>
+            <div className="flex flex-col gap-3 border-b p-3 sm:flex-row sm:px-4">
+              <label className="flex flex-1 flex-col gap-1 text-sm font-semibold">
+                Phase name
+                <input
+                  value={draft.name}
+                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+                  required
+                  maxLength={MAX_NAME_LENGTH}
+                  className={`${textField} font-normal`}
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-semibold sm:w-48">
+                Start date
+                <input
+                  type="date"
+                  value={draft.startDate}
+                  onChange={(e) =>
+                    setDraft({ ...draft, startDate: e.target.value })
+                  }
+                  required
+                  max={phase.startDate}
+                  className={`${textField} font-normal`}
+                />
+              </label>
+            </div>
+            <SessionList
+              items={draft.items}
+              onChange={(items) => setDraft({ ...draft, items })}
+              nextColor={(items) =>
+                firstUnusedColor(items.map((i) => i.color)) ?? 0
+              }
+              replaceNote={(item) =>
+                `${startOf(item, draft.startDate)}. Past days will not change.`
+              }
+              note={note}
+            />
+          </>
+        ) : (
+          <SessionNames sessions={phase.list} />
+        )}
+      </section>
+
+      {draft && (
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-muted text-sm">Past days will not change.</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={greyButton}
+              onClick={() => {
+                setDraft(undefined);
+                setError(undefined);
+              }}
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={pending} className={primaryButton}>
+              Save changes
+            </button>
+          </div>
+        </div>
+      )}
+      <p role="alert" className="text-danger mt-2 text-sm empty:mt-0">
+        {error}
+      </p>
+
+      <dialog
+        ref={dialog}
+        aria-labelledby="end-phase-title"
+        className="bg-surface text-text m-auto w-[min(24rem,calc(100%-2rem))] rounded-md border p-4 backdrop:bg-black/60"
+      >
+        <h3 id="end-phase-title" className="font-semibold">
+          End {phase.name}?
+        </h3>
+        <p className="text-muted mt-2 text-sm">
+          Today is its last day. Today’s list can still be used until midnight.
+          Past days will not change.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            className={greyButton}
+            onClick={() => dialog.current?.close()}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={dangerButton}
+            disabled={pending}
+            onClick={() => {
+              dialog.current?.close();
+              send(() => endPhaseAction(phase.id));
+            }}
+          >
+            End phase
+          </button>
+        </div>
+      </dialog>
+    </form>
+  );
+}
