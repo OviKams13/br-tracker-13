@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   addDays,
   diffDays,
+  formatTime,
   isDay,
   isEarlyHours,
   localNow,
   resolveTimeZone,
+  secondsUntilNextDay,
   weekday,
 } from "./dates";
 
@@ -76,5 +78,20 @@ describe("validation", () => {
     expect(resolveTimeZone("Not/AZone")).toBe(ZONE);
     expect(resolveTimeZone("")).toBe(ZONE);
     expect(resolveTimeZone(undefined)).toBe(ZONE);
+  });
+});
+
+describe("the time of a check and the end of the day", () => {
+  it("shows a 24-hour time without seconds", () => {
+    expect(formatTime("2026-12-29 00:05:59")).toBe("00:05");
+    expect(formatTime("2026-12-29 23:59:00")).toBe("23:59");
+  });
+
+  it.each([
+    ["00:00:00", 86_400],
+    ["03:59:00", 72_060],
+    ["23:59:59", 1],
+  ])("counts the seconds from %s to midnight", (time, seconds) => {
+    expect(secondsUntilNextDay(`2026-12-29 ${time}`)).toBe(seconds);
   });
 });
