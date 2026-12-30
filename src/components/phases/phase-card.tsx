@@ -1,7 +1,7 @@
 "use client";
 
 /** The current or planned app phase: its list, its editor, end and cancel. */
-import { type FormEvent, useRef, useState, useTransition } from "react";
+import { type FormEvent, useId, useRef, useState, useTransition } from "react";
 import {
   cancelPhaseAction,
   endPhaseAction,
@@ -42,6 +42,8 @@ export function PhaseCard({ phase, today }: Props) {
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null);
+  // The current and the planned phase each have a dialog.
+  const titleId = useId();
 
   const send = (
     action: () => Promise<{ error?: string }>,
@@ -115,6 +117,13 @@ export function PhaseCard({ phase, today }: Props) {
       : null;
   };
 
+  /** Removed in the draft, but checked today: they leave at midnight. */
+  const leaving = draft
+    ? draft.base.filter(
+        (row) => row.checkedToday && !draft.items.some((i) => i.id === row.id),
+      )
+    : [];
+
   const subtitle = planned
     ? [`Starts ${formatLongDay(phase.startDate)}`]
     : [
@@ -151,11 +160,7 @@ export function PhaseCard({ phase, today }: Props) {
                 type="button"
                 className={dangerButton}
                 disabled={pending}
-                onClick={() =>
-                  planned
-                    ? send(() => cancelPhaseAction(phase.id))
-                    : dialog.current?.showModal()
-                }
+                onClick={() => dialog.current?.showModal()}
               >
                 {planned ? "Cancel phase" : "End phase"}
               </button>
@@ -201,6 +206,17 @@ export function PhaseCard({ phase, today }: Props) {
               }
               note={note}
             />
+            <ul aria-live="polite">
+              {leaving.map((row) => (
+                <li
+                  key={row.id}
+                  className="text-muted border-t px-3 py-2 text-xs sm:px-4"
+                >
+                  {row.name} stays in the list until midnight, because it is
+                  already checked today.
+                </li>
+              ))}
+            </ul>
           </>
         ) : (
           <SessionNames sessions={phase.list} />
@@ -233,15 +249,16 @@ export function PhaseCard({ phase, today }: Props) {
 
       <dialog
         ref={dialog}
-        aria-labelledby="end-phase-title"
+        aria-labelledby={titleId}
         className="bg-surface text-text m-auto w-[min(24rem,calc(100%-2rem))] rounded-md border p-4 backdrop:bg-black/60"
       >
-        <h3 id="end-phase-title" className="font-semibold">
-          End {phase.name}?
+        <h3 id={titleId} className="font-semibold">
+          {planned ? "Cancel" : "End"} {phase.name}?
         </h3>
         <p className="text-muted mt-2 text-sm">
-          Today is its last day. Today’s list can still be used until midnight.
-          Past days will not change.
+          {planned
+            ? "This planned phase and its sessions are deleted. If planning it closed the current phase, that one is open again."
+            : "Today is its last day. Today’s list can still be used until midnight. Past days will not change."}
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <button
@@ -249,7 +266,7 @@ export function PhaseCard({ phase, today }: Props) {
             className={greyButton}
             onClick={() => dialog.current?.close()}
           >
-            Cancel
+            {planned ? "Keep phase" : "Cancel"}
           </button>
           <button
             type="button"
@@ -257,10 +274,14 @@ export function PhaseCard({ phase, today }: Props) {
             disabled={pending}
             onClick={() => {
               dialog.current?.close();
-              send(() => endPhaseAction(phase.id));
+              send(() =>
+                planned
+                  ? cancelPhaseAction(phase.id)
+                  : endPhaseAction(phase.id),
+              );
             }}
           >
-            End phase
+            {planned ? "Cancel phase" : "End phase"}
           </button>
         </div>
       </dialog>
