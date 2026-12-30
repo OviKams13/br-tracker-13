@@ -4,16 +4,20 @@
  * The squares, with their month and day names. One square at a time is in the
  * tab order; the arrow keys move between them.
  */
+import { useRouter } from "next/navigation";
 import {
   type KeyboardEvent,
   useEffect,
   useLayoutEffect,
+  useOptimistic,
   useRef,
   useState,
+  useTransition,
 } from "react";
 import { addDays } from "@/lib/dates";
 import { monthLabels, squareText, weekColumns, WEEKS } from "@/lib/graph";
 import { type Level, level } from "@/lib/levels";
+import { overviewHref, type OverviewQuery } from "@/lib/overview-url";
 import type { GraphDay } from "@/lib/stats";
 
 /** Level 0 is an empty square: `surface`. */
@@ -33,7 +37,19 @@ const MARGIN = 8;
 
 type Tip = { day: string; x: number; top: number };
 
-export function Squares({ days }: { days: GraphDay[] }) {
+export function Squares({
+  days,
+  query,
+}: {
+  days: GraphDay[];
+  /** The address now, with the day open if there is one */
+  query: OverviewQuery;
+}) {
+  const router = useRouter();
+  // The outline shows at once; the detail of the day follows.
+  const [selected, select] = useOptimistic(query.day);
+  const [, startTransition] = useTransition();
+  const opened = useRef(query.day);
   const [focusDay, setFocusDay] = useState<string>();
   const [tip, setTip] = useState<Tip>();
   const grid = useRef<HTMLDivElement>(null);
@@ -67,6 +83,24 @@ export function Squares({ days }: { days: GraphDay[] }) {
     window.addEventListener("scroll", hide, true);
     return () => window.removeEventListener("scroll", hide, true);
   }, []);
+
+  // "Close" gives the focus back to the square it came from.
+  useEffect(() => {
+    if (opened.current && !query.day) {
+      grid.current
+        ?.querySelector<HTMLElement>(`[data-day="${opened.current}"]`)
+        ?.focus({ preventScroll: true });
+    }
+    opened.current = query.day;
+  }, [query.day]);
+
+  const open = (day: string) => {
+    hide();
+    startTransition(() => {
+      select(day);
+      router.replace(overviewHref({ ...query, day }), { scroll: false });
+    });
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") return hide();
@@ -120,20 +154,25 @@ export function Squares({ days }: { days: GraphDay[] }) {
             {columns.flatMap((week, column) =>
               week.map((cell, row) =>
                 cell ? (
-                  <div
+                  <button
                     key={cell.day}
+                    type="button"
                     data-day={cell.day}
-                    role="img"
                     aria-label={squareText(cell)}
+                    aria-pressed={cell.day === selected}
+                    onClick={() => open(cell.day)}
                     tabIndex={cell.day === tabDay ? 0 : -1}
-                    className="focus-visible:outline-text rounded-[3px] border border-white/5 focus-visible:outline-2"
+                    className="focus-visible:outline-text aria-pressed:outline-text cursor-pointer rounded-[3px] border border-white/5 focus-visible:outline-2 aria-pressed:outline-2"
                     style={{
                       backgroundColor: levelColor(level(cell.done, cell.total)),
                     }}
                     onPointerEnter={(e) => show(cell.day, e.currentTarget)}
                     onFocus={(e) => {
                       setFocusDay(cell.day);
-                      show(cell.day, e.currentTarget);
+                      // Not for the focus given back after a tap.
+                      if (e.currentTarget.matches(":focus-visible")) {
+                        show(cell.day, e.currentTarget);
+                      }
                     }}
                     onBlur={hide}
                   />
