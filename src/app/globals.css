@@ -1,6 +1,12 @@
 @import "tailwindcss" source("../");
 
 /*
+ * A PC screen tall enough for the Overview without page scroll: from 1366 × 650
+ * of visible page (Execution Context §6).
+ */
+@custom-variant fit (@media (width >= 64rem) and (height >= 40rem));
+
+/*
  * Design tokens: Execution Context §4.
  * `static` keeps every variable in the CSS, also the ones only read with var().
  */
@@ -60,5 +66,22 @@
   ::before,
   ::after {
     border-color: var(--color-border);
+  }
+}
+
+/*
+ * The contribution graph. A phone has squares of a fixed size and scrolls; a PC
+ * fits all the weeks in the width of the card, within a share of the height.
+ */
+.graph {
+  --pitch: 24px;
+  --gap: 3px;
+  --square: calc(var(--pitch) - var(--gap));
+}
+
+@media (width >= 64rem) {
+  .graph {
+    /* 32px: the day names and the room around the squares */
+    --pitch: clamp(12px, min((100cqw - 32px) / var(--weeks), 3.4dvh), 32px);
   }
 }
