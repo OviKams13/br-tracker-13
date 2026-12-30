@@ -1,51 +1,17 @@
 "use client";
 
 /** The checklist of today. A click shows at once; the server confirms after. */
-import { useOptimistic, useState, useTransition } from "react";
-import {
-  checkSessionAction,
-  countForYesterdayAction,
-  uncheckSessionAction,
-} from "@/app/(app)/actions";
-import { runAction } from "@/components/phases/run-action";
 import { formatTime, formatWeekdayDay } from "@/lib/dates";
 import { level } from "@/lib/levels";
-import type { TodaySession } from "@/services/completions";
+import { useToday } from "./today-state";
 
 type Props = {
   today: string;
   phaseName: string;
-  sessions: TodaySession[];
 };
 
-type Patch = { id: string; checked: boolean };
-
-export function TodayCard({ today, phaseName, sessions }: Props) {
-  // Goes back to what the server says when the action ends, failed or not.
-  const [rows, patch] = useOptimistic(
-    sessions,
-    (list, { id, checked }: Patch) =>
-      list.map((s) =>
-        s.id === id
-          ? { ...s, checked, doneAt: null, canCountForYesterday: false }
-          : s,
-      ),
-  );
-  const [error, setError] = useState<string>();
-  const [, startTransition] = useTransition();
-
-  const send = (
-    change: Patch,
-    action: (id: string) => Promise<{ error?: string }>,
-  ) => {
-    // Outside the transition, or the old message stays until the action ends.
-    setError(undefined);
-    startTransition(async () => {
-      patch(change);
-      const result = await runAction(() => action(change.id));
-      startTransition(() => setError(result.error));
-    });
-  };
+export function TodayCard({ today, phaseName }: Props) {
+  const { rows, error, send } = useToday();
 
   const done = rows.filter((s) => s.checked).length;
   const total = rows.length;
@@ -55,7 +21,7 @@ export function TodayCard({ today, phaseName, sessions }: Props) {
   return (
     <section
       aria-labelledby="today-title"
-      className={`rounded-md border ${full ? "border-primary" : ""}`}
+      className={`fit:flex fit:min-h-0 fit:flex-col rounded-md border lg:col-start-1 lg:row-start-1 lg:self-start fit:self-stretch ${full ? "border-primary" : ""}`}
     >
       <div className="bg-surface flex flex-col gap-2 rounded-t-md border-b px-4 py-3 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <h2 id="today-title" className="font-semibold">
@@ -84,17 +50,17 @@ export function TodayCard({ today, phaseName, sessions }: Props) {
         </p>
       </div>
 
-      <ul className="divide-y">
+      <ul className="fit:flex fit:min-h-0 fit:flex-1 fit:flex-col fit:overflow-y-auto divide-y">
         {rows.map((session) => {
           const box = `session-${session.id}`;
           return (
             <li
               key={session.id}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+              className="fit:shrink-0 fit:grow grid grid-cols-[minmax(0,1fr)_auto] items-center sm:grid-cols-[minmax(0,1fr)_auto_auto]"
             >
               <label
                 htmlFor={box}
-                className="col-start-1 row-start-1 flex min-h-12 cursor-pointer items-center gap-3 self-stretch py-2 pl-4"
+                className="fit:min-h-8 fit:py-1 col-start-1 row-start-1 flex min-h-12 cursor-pointer items-center gap-3 self-stretch py-2 pl-4"
               >
                 <span className="relative flex size-4 shrink-0">
                   <input
@@ -102,12 +68,10 @@ export function TodayCard({ today, phaseName, sessions }: Props) {
                     type="checkbox"
                     checked={session.checked}
                     onChange={(e) =>
-                      send(
-                        { id: session.id, checked: e.target.checked },
-                        e.target.checked
-                          ? checkSessionAction
-                          : uncheckSessionAction,
-                      )
+                      send({
+                        id: session.id,
+                        type: e.target.checked ? "check" : "uncheck",
+                      })
                     }
                     className="peer bg-button checked:border-accent checked:bg-accent focus-visible:outline-accent size-4 cursor-pointer appearance-none rounded-[3px] border focus-visible:outline-2 focus-visible:outline-offset-2"
                   />
@@ -147,12 +111,7 @@ export function TodayCard({ today, phaseName, sessions }: Props) {
                 <button
                   type="button"
                   className="text-link col-span-2 row-start-2 flex min-h-11 cursor-pointer items-start justify-self-start pl-11 text-xs sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:min-h-8 sm:items-center sm:pl-3"
-                  onClick={() =>
-                    send(
-                      { id: session.id, checked: false },
-                      countForYesterdayAction,
-                    )
-                  }
+                  onClick={() => send({ id: session.id, type: "yesterday" })}
                 >
                   Count for yesterday instead
                 </button>
