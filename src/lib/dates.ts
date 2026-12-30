@@ -156,3 +156,17 @@ export function secondsUntilNextDay(dateTime: string): number {
 
 /** "Dec", the month labels of the graph */
 export const formatMonthShort = formatter({ month: "short" });
+
+/**
+ * A typed time as `HH:MM`, 24 hours (C-03). Empty stays empty, anything else is
+ * null. The colon may be left out: the number pad of a phone has none.
+ */
+export function parseTime(text: string): string | null {
+  const value = text.trim();
+  if (value === "") return "";
+  const match = /^(\d{1,2}):?(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [hours, minutes] = [Number(match[1]), Number(match[2])];
+  if (hours > 23 || minutes > 59) return null;
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}

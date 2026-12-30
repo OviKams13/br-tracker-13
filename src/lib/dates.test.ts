@@ -9,6 +9,7 @@ import {
   resolveTimeZone,
   secondsUntilNextDay,
   weekday,
+  parseTime,
 } from "./dates";
 
 // UTC+2, no daylight saving time
@@ -94,4 +95,24 @@ describe("the time of a check and the end of the day", () => {
   ])("counts the seconds from %s to midnight", (time, seconds) => {
     expect(secondsUntilNextDay(`2026-12-29 ${time}`)).toBe(seconds);
   });
+});
+
+describe("parseTime", () => {
+  it.each([
+    ["", ""],
+    ["  ", ""],
+    ["07:05", "07:05"],
+    ["7:05", "07:05"],
+    ["0705", "07:05"],
+    ["2359", "23:59"],
+  ])("reads %j as %j", (typed, time) => {
+    expect(parseTime(typed)).toBe(time);
+  });
+
+  it.each(["24:00", "12:60", "7", "7:5", "07:05 PM", "abc"])(
+    "refuses %j",
+    (typed) => {
+      expect(parseTime(typed)).toBeNull();
+    },
+  );
 });

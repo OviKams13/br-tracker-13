@@ -44,3 +44,6 @@ export const CloseIcon = (props: Props) => (
 export const ChevronIcon = (props: Props) => (
   <Icon {...props} path="m6 3.5 4.5 4.5L6 12.5" />
 );
+export const CheckIcon = (props: Props) => (
+  <Icon {...props} path="m3.5 8.5 3 3 6-7" />
+);

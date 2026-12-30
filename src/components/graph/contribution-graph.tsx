@@ -8,11 +8,18 @@ import Link from "next/link";
 import { useToday } from "@/components/today/today-state";
 import { plural } from "@/lib/graph";
 import { level } from "@/lib/levels";
+import type { OverviewQuery } from "@/lib/overview-url";
 import { streakLine, totalSessions } from "@/lib/stats";
 import type { GraphView } from "@/services/graph";
 import { levelColor, Squares } from "./squares";
 
-export function ContributionGraph({ view }: { view: GraphView }) {
+export function ContributionGraph({
+  view,
+  query,
+}: {
+  view: GraphView;
+  query: OverviewQuery;
+}) {
   const { rows } = useToday();
   const { todayDay } = view;
   const today = rows.length
@@ -56,7 +63,7 @@ export function ContributionGraph({ view }: { view: GraphView }) {
         </div>
 
         <div className="@container flex min-w-0 flex-1 flex-col gap-2 rounded-md border px-3 py-2">
-          <Squares days={days} />
+          <Squares days={days} query={query} />
           <div className="text-muted flex flex-col gap-2 text-xs sm:flex-row sm:items-center sm:justify-between">
             <p>
               Current streak: {plural(current, "day")} · Longest streak:{" "}

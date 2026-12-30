@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { type Db, withDb } from "@/db/client";
 import type { LocalNow } from "@/lib/dates";
+import { dayEditInput } from "@/lib/day-input";
 import { requireAccess } from "@/lib/guard";
 import { requestNow } from "@/lib/request-day";
 import {
@@ -11,17 +12,19 @@ import {
   countForYesterday,
   uncheckSession,
 } from "@/services/completions";
+import { saveDay } from "@/services/days";
 import { RuleError } from "@/services/errors";
 
 const sessionId = z.uuid();
 
 /** Validates, runs `work`, and turns a refused rule into a message. */
-async function write(
+async function write<T>(
+  schema: z.ZodType<T>,
   input: unknown,
-  work: (db: Db, id: string, now: LocalNow) => Promise<unknown>,
+  work: (db: Db, data: T, now: LocalNow) => Promise<unknown>,
 ): Promise<{ error?: string }> {
-  const parsed = sessionId.safeParse(input);
-  if (!parsed.success) return { error: "Unknown session. Reload the page." };
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { error: "That is not valid. Reload the page." };
   let error: string | undefined;
   try {
     const now = await requestNow();
@@ -37,15 +40,22 @@ async function write(
 
 export async function checkSessionAction(input: unknown) {
   await requireAccess();
-  return write(input, checkSession);
+  return write(sessionId, input, checkSession);
 }
 
 export async function uncheckSessionAction(input: unknown) {
   await requireAccess();
-  return write(input, uncheckSession);
+  return write(sessionId, input, uncheckSession);
 }
 
 export async function countForYesterdayAction(input: unknown) {
   await requireAccess();
-  return write(input, countForYesterday);
+  return write(sessionId, input, countForYesterday);
+}
+
+export async function saveDayAction(input: unknown) {
+  await requireAccess();
+  return write(dayEditInput, input, (db, data, now) =>
+    saveDay(db, data, now.day),
+  );
 }
