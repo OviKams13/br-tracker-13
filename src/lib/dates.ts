@@ -142,3 +142,14 @@ export function formatDayRange(from: string, to: string): string {
   const start = sameYear ? formatMonthDay(from) : formatShortDay(from);
   return `${start} to ${formatShortDay(to)}`;
 }
+
+/** "07:02" of a local date and time. */
+export function formatTime(dateTime: string): string {
+  return dateTime.slice(11, 16);
+}
+
+/** From a local date and time to the next midnight, on a day of 24 hours. */
+export function secondsUntilNextDay(dateTime: string): number {
+  const [hours, minutes, seconds] = dateTime.slice(11).split(":").map(Number);
+  return DAY_MS / 1000 - (hours * 3600 + minutes * 60 + seconds);
+}

@@ -1,8 +1,17 @@
 import { cookies } from "next/headers";
-import { localNow, resolveTimeZone, TIME_ZONE_COOKIE } from "@/lib/dates";
+import {
+  type LocalNow,
+  localNow,
+  resolveTimeZone,
+  TIME_ZONE_COOKIE,
+} from "@/lib/dates";
 
-/** Today for the device that sends the request (D-04). */
-export async function requestToday(): Promise<string> {
+/** Now for the device that sends the request (D-04). */
+export async function requestNow(): Promise<LocalNow> {
   const zone = (await cookies()).get(TIME_ZONE_COOKIE)?.value;
-  return localNow(resolveTimeZone(zone)).day;
+  return localNow(resolveTimeZone(zone));
+}
+
+export async function requestToday(): Promise<string> {
+  return (await requestNow()).day;
 }

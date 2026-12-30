@@ -11,7 +11,8 @@ import {
   sessionNames,
 } from "@/test/phases";
 import { RuleError } from "./errors";
-import { getChangeHistory, getPhasesView, getTodayState } from "./overview";
+import { getChangeHistory, getPhasesView } from "./overview";
+import { getTodayView } from "./completions";
 import {
   cancelPlannedPhase,
   createPhase,
@@ -107,7 +108,7 @@ describe("planned phase (E-10)", () => {
     await addSample(ctx.db, "Battle Word", LATER, TODAY);
 
     expect((await phaseById(ctx.db, current)).endDate).toBe("2027-01-04");
-    expect(await getTodayState(ctx.db, TODAY)).toBe("in-phase");
+    expect((await getTodayView(ctx.db, TODAY)).state).toBe("in-phase");
     const view = await getPhasesView(ctx.db, TODAY);
     expect(view.current?.name).toBe("La marche");
     expect(view.planned?.name).toBe("Battle Word");
@@ -171,8 +172,10 @@ describe("endPhase (E-09)", () => {
     await endPhase(ctx.db, id, TODAY);
 
     expect((await phaseById(ctx.db, id)).endDate).toBe(TODAY);
-    expect(await getTodayState(ctx.db, TODAY)).toBe("in-phase");
-    expect(await getTodayState(ctx.db, "2026-12-31")).toBe("no-current-phase");
+    expect((await getTodayView(ctx.db, TODAY)).state).toBe("in-phase");
+    expect((await getTodayView(ctx.db, "2026-12-31")).state).toBe(
+      "no-current-phase",
+    );
     expect((await history(ctx.db, TODAY))[0]).toBe("Phase La marche ended");
     await expect(endPhase(ctx.db, id, TODAY)).rejects.toThrow(RuleError);
   });
@@ -230,7 +233,7 @@ describe("rename and start date (E-11)", () => {
 
 describe("empty database", () => {
   it("has no phase, no history", async () => {
-    expect(await getTodayState(ctx.db, TODAY)).toBe("no-phase-yet");
+    expect((await getTodayView(ctx.db, TODAY)).state).toBe("no-phase-yet");
     expect(await getPhasesView(ctx.db, TODAY)).toEqual({
       current: null,
       planned: null,

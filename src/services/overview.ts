@@ -106,18 +106,3 @@ export function getChangeHistory(db: Db, today: string): Promise<Change[]> {
       desc(phaseChanges.id),
     );
 }
-
-/** What Overview needs before the Today card exists. */
-export async function getTodayState(
-  db: Db,
-  today: string,
-): Promise<"no-phase-yet" | "no-current-phase" | "in-phase"> {
-  const rows = await db
-    .select({ startDate: phases.startDate, endDate: phases.endDate })
-    .from(phases);
-  if (rows.length === 0) return "no-phase-yet";
-  const current = rows.some(
-    (p) => p.startDate <= today && (p.endDate === null || p.endDate >= today),
-  );
-  return current ? "in-phase" : "no-current-phase";
-}
