@@ -40,6 +40,17 @@ describe("proxy", () => {
     expect(passes(response)).toBe(false);
   });
 
+  it("answers 401 to the API, never with the access page", async () => {
+    for (const path of ["/api/data", "/api/checks", "/api/ping"]) {
+      const response = await send(path);
+      expect(response.status, path).toBe(401);
+    }
+  });
+
+  it("protects the offline page", async () => {
+    expect((await send("/offline")).status).toBe(307);
+  });
+
   it("leaves the access page open", async () => {
     expect(passes(await send("/access"))).toBe(true);
     expect(passes(await send("/access", { method: "POST" }))).toBe(true);
@@ -51,7 +62,7 @@ describe("proxy", () => {
     expect(passes(await send("/", { token, method: "POST" }))).toBe(true);
   });
 
-  it("runs on pages, not on Next.js files, icons and the manifest", () => {
+  it("runs on pages, not on Next.js files, icons, manifest and worker", () => {
     const runsOn = (url: string) =>
       unstable_doesMiddlewareMatch({ config, url });
     for (const url of ["/", "/access", "/phases", "/iconsx", "/a.png"]) {
@@ -66,6 +77,7 @@ describe("proxy", () => {
       "/icons/apple-icon-180.png",
       "/favicon.ico",
       "/manifest.webmanifest",
+      "/sw.js",
     ]) {
       expect(runsOn(url), url).toBe(false);
     }

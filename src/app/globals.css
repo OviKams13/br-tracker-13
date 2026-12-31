@@ -33,18 +33,6 @@
   --color-level-6: #42ba54;
   --color-level-7: #56d364;
 
-  /* Session colours, by `sessions.color` */
-  --color-session-0: #db61a2;
-  --color-session-1: #4493f8;
-  --color-session-2: #e3b341;
-  --color-session-3: #f1e05a;
-  --color-session-4: #ab7df8;
-  --color-session-5: #39c5cf;
-  --color-session-6: #f0f6fc;
-  --color-session-7: #f78166;
-  --color-session-8: #7ee787;
-  --color-session-9: #8b949e;
-
   --font-sans:
     -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
 

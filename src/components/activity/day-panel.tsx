@@ -4,18 +4,21 @@
  * One day opened from the graph: in the activity panel on a PC, in a sheet from
  * the bottom on a phone. "Edit day" works on a draft until "Save".
  */
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { sessionColor } from "@/lib/session-colors";
+import Link from "@/components/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { saveDayAction } from "@/app/(app)/actions";
 import { greyButton, primaryButton, textField } from "@/components/buttons";
 import { runAction } from "@/components/phases/run-action";
+import { NeedsInternet } from "@/components/offline/needs-internet";
+import { useOffline } from "@/components/offline/store";
+import { useNavigate } from "@/components/offline/use-navigate";
 import { levelColor } from "@/components/graph/squares";
 import { formatLongDay, parseTime } from "@/lib/dates";
 import type { DayEditInput } from "@/lib/day-input";
 import { plural } from "@/lib/graph";
 import { level } from "@/lib/levels";
-import type { DayDetail, DaySession } from "@/services/days";
+import type { DayDetail, DaySession } from "@/lib/views";
 import { closeDay } from "./day-history";
 
 function Dot({ color }: { color: number }) {
@@ -23,7 +26,7 @@ function Dot({ color }: { color: number }) {
     <span
       aria-hidden="true"
       className="size-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: `var(--color-session-${color})` }}
+      style={{ backgroundColor: sessionColor(color).hex }}
     />
   );
 }
@@ -44,7 +47,8 @@ export function DayPanel({
   const [error, setError] = useState<string>();
   const [saving, startSaving] = useTransition();
   const title = useRef<HTMLHeadingElement>(null);
-  const router = useRouter();
+  const router = useNavigate();
+  const offline = useOffline();
 
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
@@ -167,7 +171,7 @@ export function DayPanel({
                   <button
                     type="button"
                     className={primaryButton}
-                    disabled={saving}
+                    disabled={saving || offline}
                     onClick={save}
                   >
                     {saving ? "Saving…" : "Save"}
@@ -175,10 +179,12 @@ export function DayPanel({
                 </>
               ) : (
                 <>
+                  {phaseName !== null && <NeedsInternet />}
                   {phaseName !== null && (
                     <button
                       type="button"
                       className={greyButton}
+                      disabled={offline}
                       onClick={() =>
                         setEdit({ from: sessions, rows: sessions })
                       }

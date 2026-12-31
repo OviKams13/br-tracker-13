@@ -1,6 +1,7 @@
 "use client";
 
 /** The checklist of today. A click shows at once; the server confirms after. */
+import { sessionColor } from "@/lib/session-colors";
 import { formatTime, formatWeekdayDay } from "@/lib/dates";
 import { level } from "@/lib/levels";
 import { useToday } from "./today-state";
@@ -91,9 +92,7 @@ export function TodayCard({ today, phaseName }: Props) {
                 <span
                   aria-hidden="true"
                   className="size-2.5 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor: `var(--color-session-${session.color})`,
-                  }}
+                  style={{ backgroundColor: sessionColor(session.color).hex }}
                 />
                 <span className="min-w-0 text-sm break-words">
                   {session.name}

@@ -8,6 +8,8 @@ import { type ReactNode, useState } from "react";
 import { greyButton, primaryButton, textField } from "@/components/buttons";
 import { CloseIcon, DownIcon, UpIcon } from "@/components/icons";
 import { MAX_NAME_LENGTH, MAX_SESSIONS } from "@/lib/phase-rules";
+import { firstUnusedColor } from "@/lib/session-colors";
+import { ColorDotButton, Swatches } from "./color-picker";
 
 export type DraftItem = {
   /** Stable key in the list */
@@ -28,22 +30,28 @@ const iconButton =
 type Props = {
   items: DraftItem[];
   onChange: (items: DraftItem[]) => void;
-  /** The colour of an added session */
-  nextColor: (items: DraftItem[]) => number;
   /** Shows "Replace with…" on the existing sessions */
   replaceNote?: (item: DraftItem) => string;
   /** The line under a session */
   note?: (item: DraftItem) => ReactNode;
 };
 
-export function SessionList({
-  items,
-  onChange,
-  nextColor,
-  replaceNote,
-  note,
-}: Props) {
-  const [replacing, setReplacing] = useState<{ key: string; name: string }>();
+export function SessionList({ items, onChange, replaceNote, note }: Props) {
+  const [replacing, setReplacing] = useState<{
+    key: string;
+    name: string;
+    color: number;
+  }>();
+  /** The session whose colours are open, and the dot that opened them */
+  const [coloring, setColoring] = useState<{
+    key: string;
+    dot: HTMLButtonElement;
+  }>();
+
+  const closeColors = () => {
+    coloring?.dot.focus();
+    setColoring(undefined);
+  };
 
   const update = (key: string, patch: Partial<DraftItem>) =>
     onChange(items.map((i) => (i.key === key ? { ...i, ...patch } : i)));
@@ -57,7 +65,7 @@ export function SessionList({
   const replace = (key: string) => {
     const name = replacing?.name.trim();
     if (!name) return;
-    update(key, { name, replaced: true });
+    update(key, { name, color: replacing!.color, replaced: true });
     setReplacing(undefined);
   };
 
@@ -69,12 +77,17 @@ export function SessionList({
         return (
           <li key={item.key} className="border-b px-3 py-2 sm:px-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap">
-              <span
-                aria-hidden="true"
-                className="size-2.5 shrink-0 rounded-full"
-                style={{
-                  backgroundColor: `var(--color-session-${item.color})`,
-                }}
+              <ColorDotButton
+                color={item.color}
+                label={label}
+                open={coloring?.key === item.key}
+                onClick={(dot) =>
+                  setColoring(
+                    coloring?.key === item.key
+                      ? undefined
+                      : { key: item.key, dot },
+                  )
+                }
               />
               <input
                 aria-label={`Session ${index + 1}`}
@@ -109,7 +122,13 @@ export function SessionList({
                   <button
                     type="button"
                     className="text-link ml-auto h-11 cursor-pointer px-2 text-sm sm:ml-0 sm:h-8"
-                    onClick={() => setReplacing({ key: item.key, name: "" })}
+                    onClick={() =>
+                      setReplacing({
+                        key: item.key,
+                        name: "",
+                        color: item.color,
+                      })
+                    }
                   >
                     Replace with…
                   </button>
@@ -130,6 +149,25 @@ export function SessionList({
               </div>
             </div>
 
+            {coloring?.key === item.key && (
+              <div
+                className="bg-surface mt-2 rounded-md border p-2"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") closeColors();
+                }}
+              >
+                <Swatches
+                  autoFocus
+                  color={item.color}
+                  label={label}
+                  onPick={(color) => {
+                    update(item.key, { color });
+                    closeColors();
+                  }}
+                />
+              </div>
+            )}
+
             {line && <p className="text-muted mt-1 pl-5 text-xs">{line}</p>}
 
             {replaceNote && replacing?.key === item.key && (
@@ -142,7 +180,7 @@ export function SessionList({
                       value={replacing.name}
                       maxLength={MAX_NAME_LENGTH}
                       onChange={(e) =>
-                        setReplacing({ key: item.key, name: e.target.value })
+                        setReplacing({ ...replacing, name: e.target.value })
                       }
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -171,6 +209,13 @@ export function SessionList({
                     </span>
                   </span>
                 </label>
+                <div className="mt-2">
+                  <Swatches
+                    color={replacing.color}
+                    label={replacing.name || "the new session"}
+                    onPick={(color) => setReplacing({ ...replacing, color })}
+                  />
+                </div>
                 <p className="text-muted mt-2 text-xs">{replaceNote(item)}</p>
               </div>
             )}
@@ -185,7 +230,11 @@ export function SessionList({
           onClick={() =>
             onChange([
               ...items,
-              { key: newKey(), name: "", color: nextColor(items) },
+              {
+                key: newKey(),
+                name: "",
+                color: firstUnusedColor(items.map((i) => i.color)),
+              },
             ])
           }
         >

@@ -13,14 +13,11 @@ import {
   primaryButton,
   textField,
 } from "@/components/buttons";
+import { NeedsInternet } from "@/components/offline/needs-internet";
+import { useOffline } from "@/components/offline/store";
 import { formatLongDay, formatMonthDay } from "@/lib/dates";
-import {
-  effectiveDay,
-  firstUnusedColor,
-  MAX_NAME_LENGTH,
-  startMessage,
-} from "@/lib/phase-rules";
-import type { ActivePhase } from "@/services/overview";
+import { effectiveDay, MAX_NAME_LENGTH, startMessage } from "@/lib/phase-rules";
+import type { ActivePhase } from "@/lib/views";
 import { runAction } from "./run-action";
 import { type DraftItem, SessionList } from "./session-list";
 import { SessionNames } from "./session-names";
@@ -41,6 +38,7 @@ export function PhaseCard({ phase, today }: Props) {
   const [draft, setDraft] = useState<Draft>();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
+  const offline = useOffline();
   const dialog = useRef<HTMLDialogElement>(null);
   // The current and the planned phase each have a dialog.
   const titleId = useId();
@@ -84,12 +82,13 @@ export function PhaseCard({ phase, today }: Props) {
           phaseId: phase.id,
           name: draft.name,
           startDate: draft.startDate,
-          sessions: draft.items.map(({ id, name, replaced }) => ({
+          sessions: draft.items.map(({ id, name, color, replaced }) => ({
             id,
             name,
+            color,
             replaced,
           })),
-          base: draft.base.map(({ id, name }) => ({ id, name })),
+          base: draft.base.map(({ id, name, color }) => ({ id, name, color })),
         }),
       () => setDraft(undefined),
     );
@@ -152,14 +151,20 @@ export function PhaseCard({ phase, today }: Props) {
             <p className="text-muted text-sm">{subtitle.join(" · ")}</p>
           </div>
           {!draft && editable && (
-            <div className="flex gap-2">
-              <button type="button" className={greyButton} onClick={edit}>
+            <div className="flex flex-wrap items-center gap-2">
+              <NeedsInternet />
+              <button
+                type="button"
+                className={greyButton}
+                disabled={offline}
+                onClick={edit}
+              >
                 Edit sessions
               </button>
               <button
                 type="button"
                 className={dangerButton}
-                disabled={pending}
+                disabled={pending || offline}
                 onClick={() => dialog.current?.showModal()}
               >
                 {planned ? "Cancel phase" : "End phase"}
@@ -198,9 +203,6 @@ export function PhaseCard({ phase, today }: Props) {
             <SessionList
               items={draft.items}
               onChange={(items) => setDraft({ ...draft, items })}
-              nextColor={(items) =>
-                firstUnusedColor(items.map((i) => i.color)) ?? 0
-              }
               replaceNote={(item) =>
                 `${startOf(item, draft.startDate)}. Past days will not change.`
               }
@@ -226,7 +228,8 @@ export function PhaseCard({ phase, today }: Props) {
       {draft && (
         <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted text-sm">Past days will not change.</p>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            <NeedsInternet />
             <button
               type="button"
               className={greyButton}
@@ -237,7 +240,11 @@ export function PhaseCard({ phase, today }: Props) {
             >
               Cancel
             </button>
-            <button type="submit" disabled={pending} className={primaryButton}>
+            <button
+              type="submit"
+              disabled={pending || offline}
+              className={primaryButton}
+            >
               Save changes
             </button>
           </div>
@@ -271,7 +278,7 @@ export function PhaseCard({ phase, today }: Props) {
           <button
             type="button"
             className={dangerButton}
-            disabled={pending}
+            disabled={pending || offline}
             onClick={() => {
               dialog.current?.close();
               send(() =>

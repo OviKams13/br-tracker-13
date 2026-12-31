@@ -87,13 +87,21 @@ describe("createPhase (E-08)", () => {
   it("refuses an absurd date and too many sessions", async () => {
     for (const startDate of ["0202-12-30", "2028-01-01", "2026-02-30"]) {
       await expect(
-        createPhase(ctx.db, { name: "X", startDate, sessions: ["A"] }, TODAY),
+        createPhase(
+          ctx.db,
+          { name: "X", startDate, sessions: [{ name: "A", color: 0 }] },
+          TODAY,
+        ),
       ).rejects.toThrow(RuleError);
     }
     await expect(
       createPhase(
         ctx.db,
-        { name: "X", startDate: TODAY, sessions: Array(11).fill("A") },
+        {
+          name: "X",
+          startDate: TODAY,
+          sessions: Array(11).fill({ name: "A", color: 0 }),
+        },
         TODAY,
       ),
     ).rejects.toThrow(RuleError);

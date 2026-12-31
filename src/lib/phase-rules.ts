@@ -6,7 +6,6 @@ import { addDays, formatMonthDay, isDay } from "@/lib/dates";
 
 export const MAX_SESSIONS = 10;
 export const MAX_NAME_LENGTH = 60;
-export const COLOR_COUNT = 10;
 /** The oldest start date accepted: a mistyped year must not reach the data. */
 export const MIN_START_DATE = "2000-01-01";
 
@@ -36,15 +35,6 @@ export function startMessage(
       : "Starts tomorrow";
   }
   return `Starts ${formatMonthDay(day)}`;
-}
-
-/** E-05: the first colour of the palette that is not in `used`. */
-export function firstUnusedColor(used: Iterable<number>): number | null {
-  const taken = new Set(used);
-  for (let color = 0; color < COLOR_COUNT; color += 1) {
-    if (!taken.has(color)) return color;
-  }
-  return null;
 }
 
 /** A start date may be in the past or up to one year ahead. */

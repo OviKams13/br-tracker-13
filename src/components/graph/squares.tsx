@@ -4,7 +4,6 @@
  * The squares, with their month and day names. One square at a time is in the
  * tab order; the arrow keys move between them.
  */
-import { useRouter } from "next/navigation";
 import {
   type KeyboardEvent,
   useEffect,
@@ -15,6 +14,7 @@ import {
   useTransition,
 } from "react";
 import { showDay } from "@/components/activity/day-history";
+import { useNavigate } from "@/components/offline/use-navigate";
 import { addDays } from "@/lib/dates";
 import { monthLabels, squareText, weekColumns, WEEKS } from "@/lib/graph";
 import { type Level, level } from "@/lib/levels";
@@ -46,7 +46,7 @@ export function Squares({
   /** The address now, with the day open if there is one */
   query: OverviewQuery;
 }) {
-  const router = useRouter();
+  const router = useNavigate();
   // The outline shows at once; the detail of the day follows.
   const [selected, select] = useOptimistic(query.day);
   const [opening, startTransition] = useTransition();

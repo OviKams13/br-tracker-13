@@ -3,6 +3,7 @@
  * the SQL of ERD §4 is the reference the tests compare these results with.
  */
 import { addDays } from "./dates";
+import { groupBy } from "./group";
 
 export type History = {
   phases: { id: string; startDate: string; endDate: string | null }[];
@@ -30,7 +31,7 @@ export function daysBetween(
   to: string,
 ): GraphDay[] {
   const checked = new Set(checks.map((c) => `${c.sessionId} ${c.day}`));
-  const byPhase = Map.groupBy(sessions, (s) => s.phaseId);
+  const byPhase = groupBy(sessions, (s) => s.phaseId);
 
   const days: GraphDay[] = [];
   for (let day = from; day <= to; day = addDays(day, 1)) {

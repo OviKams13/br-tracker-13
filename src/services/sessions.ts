@@ -7,11 +7,8 @@ import type { Db } from "@/db/client";
 import { completions, phaseChanges, sessions } from "@/db/schema";
 import { addDays } from "@/lib/dates";
 import type { DraftSession } from "@/lib/phase-input";
-import {
-  effectiveDay,
-  firstUnusedColor,
-  MAX_SESSIONS,
-} from "@/lib/phase-rules";
+import { effectiveDay, MAX_SESSIONS } from "@/lib/phase-rules";
+import { GREY } from "@/lib/session-colors";
 import { RuleError } from "./errors";
 
 export type SessionRow = typeof sessions.$inferSelect;
@@ -74,12 +71,13 @@ type SaveSessions = {
   phase: { id: string; startDate: string };
   draft: DraftSession[];
   /** The open list the draft was made from */
-  base: { id: string; name: string }[];
+  base: { id: string; name: string; color: number }[];
   today: string;
 };
 
 /**
- * Applies a draft of the editor: add, rename, replace, remove and reorder.
+ * Applies a draft of the editor: add, rename, replace, remove, reorder and
+ * colour.
  * The caller runs it inside a transaction (E-07).
  */
 export async function saveSessions(
@@ -92,10 +90,13 @@ export async function saveSessions(
   }
 
   const open = await listOpenSessions(db, phase.id);
-  const names = new Map(base.map((item) => [item.id, item.name]));
+  const seen = new Map(base.map((item) => [item.id, item]));
   if (
-    names.size !== open.length ||
-    open.some((row) => names.get(row.id) !== row.name)
+    seen.size !== open.length ||
+    open.some((row) => {
+      const item = seen.get(row.id);
+      return item?.name !== row.name || item.color !== row.color;
+    })
   ) {
     throw new RuleError(
       "The sessions were changed somewhere else. Reload the page and try again.",
@@ -104,7 +105,10 @@ export async function saveSessions(
 
   const rows = new Map(open.map((row) => [row.id, row]));
   const kept = new Set<string>();
-  for (const { id } of draft) {
+  for (const { id, color } of draft) {
+    if (color === GREY && rows.get(id ?? "")?.color !== GREY) {
+      throw new RuleError("Choose one of the 9 colours.");
+    }
     if (id === undefined) continue;
     if (!rows.has(id) || kept.has(id)) {
       throw new RuleError("Unknown session. Reload the page and try again.");
@@ -147,15 +151,6 @@ export async function saveSessions(
     await log("session_removed", logDay, row.name, null);
   }
 
-  // Colours still on screen: kept sessions, and those that leave after today.
-  const stillActive = await db
-    .select({ color: sessions.color })
-    .from(sessions)
-    .where(and(eq(sessions.phaseId, phase.id), gte(sessions.activeTo, today)));
-  const keptColors = open.filter((r) => kept.has(r.id)).map((r) => r.color);
-  const usedColors = [...keptColors, ...stillActive.map((r) => r.color)];
-  const addedColors: number[] = [];
-
   // A past day keeps its order: places are rewritten only after a real reorder.
   // Removing leaves a gap, adding goes after every place already used (E-05).
   const untouched = [
@@ -172,16 +167,11 @@ export async function saveSessions(
   for (const [index, item] of draft.entries()) {
     if (item.id === undefined) {
       const position = reordered ? index : next++;
-      const color =
-        firstUnusedColor([...usedColors, ...addedColors]) ??
-        firstUnusedColor([...keptColors, ...addedColors]) ??
-        0;
-      addedColors.push(color);
       const activeFrom = effectiveDay(today, phase.startDate, false);
       await db.insert(sessions).values({
         phaseId: phase.id,
         name: item.name,
-        color,
+        color: item.color,
         position,
         activeFrom,
       });
@@ -192,11 +182,11 @@ export async function saveSessions(
     const row = rows.get(item.id)!;
     const position = reordered ? index : row.position;
     if (item.name === row.name) {
-      // E-06: order only, no new version and no log.
-      if (row.position !== position) {
+      // E-06, E-17: order and colour in place, no new version and no log.
+      if (row.position !== position || row.color !== item.color) {
         await db
           .update(sessions)
-          .set({ position })
+          .set({ position, color: item.color })
           .where(eq(sessions.id, row.id));
       }
       continue;
@@ -206,14 +196,14 @@ export async function saveSessions(
     if (inPlace) {
       await db
         .update(sessions)
-        .set({ name: item.name, position })
+        .set({ name: item.name, color: item.color, position })
         .where(eq(sessions.id, row.id));
     } else {
       await close(row, from);
       await db.insert(sessions).values({
         phaseId: phase.id,
         name: item.name,
-        color: row.color,
+        color: item.color,
         position,
         activeFrom: from,
       });

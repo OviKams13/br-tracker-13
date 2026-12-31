@@ -19,6 +19,7 @@ import { completions, phaseChanges, phases, sessions } from "@/db/schema";
 import { addDays, formatShortDay } from "@/lib/dates";
 import type { NewPhaseInput, PhaseEditInput } from "@/lib/phase-input";
 import { isAcceptedStartDate, MAX_SESSIONS } from "@/lib/phase-rules";
+import { GREY } from "@/lib/session-colors";
 import { RuleError } from "./errors";
 import { saveSessions } from "./sessions";
 
@@ -101,6 +102,19 @@ export async function createPhase(
 
   return db.transaction(async (tx) => {
     const previous = await latestPhase(tx);
+    // Grey is never chosen: it only follows a session reused from before.
+    if (input.sessions.some((s) => s.color === GREY)) {
+      const [grey] = previous
+        ? await tx
+            .select({ id: sessions.id })
+            .from(sessions)
+            .where(
+              and(eq(sessions.phaseId, previous.id), eq(sessions.color, GREY)),
+            )
+            .limit(1)
+        : [];
+      if (!grey) throw new RuleError("Choose one of the 9 colours.");
+    }
     if (previous) {
       // E-10
       if (previous.startDate > today) {
@@ -139,10 +153,10 @@ export async function createPhase(
       .values({ name, startDate })
       .returning({ id: phases.id });
     await tx.insert(sessions).values(
-      input.sessions.map((sessionName, position) => ({
+      input.sessions.map((session, position) => ({
         phaseId: phase.id,
-        name: sessionName,
-        color: position,
+        name: session.name,
+        color: session.color,
         position,
         activeFrom: startDate,
       })),

@@ -5,12 +5,7 @@ import {
   formatShortDay,
   formatWeekdayDay,
 } from "./dates";
-import {
-  effectiveDay,
-  firstUnusedColor,
-  isAcceptedStartDate,
-  startMessage,
-} from "./phase-rules";
+import { effectiveDay, isAcceptedStartDate, startMessage } from "./phase-rules";
 
 describe("effective day (E-02)", () => {
   it("is today, tomorrow or the start of a planned phase", () => {
@@ -36,11 +31,6 @@ describe("effective day (E-02)", () => {
 });
 
 describe("colours and dates", () => {
-  it("finds the first unused colour", () => {
-    expect(firstUnusedColor([0, 1, 3])).toBe(2);
-    expect(firstUnusedColor([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])).toBeNull();
-  });
-
   it("accepts a start date from 2000 to one year ahead", () => {
     expect(isAcceptedStartDate("2000-01-01", "2026-12-30")).toBe(true);
     expect(isAcceptedStartDate("1999-12-31", "2026-12-30")).toBe(false);

@@ -21,7 +21,8 @@ export function addSample(
   today: string,
   list = ["A", "B", "C"],
 ) {
-  return createPhase(db, { name, startDate, sessions: list }, today);
+  const colored = list.map((name, color) => ({ name, color }));
+  return createPhase(db, { name, startDate, sessions: colored }, today);
 }
 
 /** Checks the session of that name that is in the list on `day`. */

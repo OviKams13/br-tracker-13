@@ -47,8 +47,10 @@ async function edit(
       phaseId: id,
       name: row.name,
       startDate: row.startDate,
-      sessions: change(open.map((s) => ({ id: s.id, name: s.name }))),
-      base: open.map((s) => ({ id: s.id, name: s.name })),
+      sessions: change(
+        open.map(({ id, name, color }) => ({ id, name, color })),
+      ),
+      base: open.map(({ id, name, color }) => ({ id, name, color })),
     },
     today,
   );
@@ -60,7 +62,11 @@ const rename =
     draft.map((s) => (s.name === from ? { ...s, name: to, replaced } : s));
 const remove = (name: string) => (draft: DraftSession[]) =>
   draft.filter((s) => s.name !== name);
-const add = (name: string) => (draft: DraftSession[]) => [...draft, { name }];
+const add =
+  (name: string, color = 3) =>
+  (draft: DraftSession[]) => [...draft, { name, color }];
+const paint = (name: string, color: number) => (draft: DraftSession[]) =>
+  draft.map((s) => (s.name === name ? { ...s, color } : s));
 
 const changes = [
   {
@@ -149,11 +155,64 @@ describe("versions and colours", () => {
     ]);
   });
 
-  it("gives an added session the first unused colour", async () => {
-    await edit(remove("A"));
-    await edit(add("D"));
+  it("saves the colour chosen for an added session", async () => {
+    await edit(add("D", 8));
     const list = await listSessions(ctx.db, phase, TODAY);
-    expect(list.find((s) => s.name === "D")?.color).toBe(0);
+    expect(list.find((s) => s.name === "D")?.color).toBe(8);
+  });
+
+  it("changes a colour in place, past days included, without a line", async () => {
+    await check(ctx.db, phase, "B", TODAY);
+    const before = await snapshot(ctx.db, phase, PAST);
+    await edit(paint("B", 7));
+
+    const after = await snapshot(ctx.db, phase, PAST);
+    expect(after.checks).toEqual(before.checks);
+    expect(after.list).toEqual(
+      before.list.map((s) => (s.name === "B" ? { ...s, color: 7 } : s)),
+    );
+    expect(await history(ctx.db, TOMORROW)).toEqual([
+      "Phase La marche started",
+    ]);
+  });
+
+  it("gives a new colour to the new row only, with a replacement", async () => {
+    await edit((draft) => paint("H", 7)(rename("B", "H", true)(draft)));
+    const color = async (day: string, name: string) =>
+      (await listSessions(ctx.db, phase, day)).find((s) => s.name === name)
+        ?.color;
+    expect(await color(PAST, "B")).toBe(1);
+    expect(await color(TODAY, "H")).toBe(7);
+  });
+
+  it("allows the same colour twice", async () => {
+    await edit(paint("B", 0));
+    const list = await listOpenSessions(ctx.db, phase);
+    expect(list.map((s) => s.color)).toEqual([0, 0, 2]);
+  });
+
+  it("refuses grey, which is never offered", async () => {
+    await expect(edit(paint("B", 9))).rejects.toThrow(/9 colours/);
+    await expect(edit(add("D", 9))).rejects.toThrow(/9 colours/);
+  });
+
+  it("refuses a draft made before a colour changed elsewhere", async () => {
+    const stale = await listOpenSessions(ctx.db, phase);
+    await edit(paint("B", 7));
+    const items = stale.map(({ id, name, color }) => ({ id, name, color }));
+    await expect(
+      savePhaseEdit(
+        ctx.db,
+        {
+          phaseId: phase,
+          name: "La marche",
+          startDate: START,
+          sessions: items,
+          base: items,
+        },
+        TODAY,
+      ),
+    ).rejects.toThrow(/changed somewhere else/);
   });
 
   it("reorders without a new version or a line", async () => {
@@ -172,7 +231,11 @@ describe("versions and colours", () => {
     await edit(remove("B"));
     await edit(add("D"));
     expect(await sessionNames(ctx.db, phase, TODAY)).toEqual(["A", "C", "D"]);
-    await edit((draft) => [draft[0], { name: "E" }, ...draft.slice(1)]);
+    await edit((draft) => [
+      draft[0],
+      { name: "E", color: 0 },
+      ...draft.slice(1),
+    ]);
     expect(await sessionNames(ctx.db, phase, TODAY)).toEqual([
       "A",
       "E",
@@ -197,13 +260,13 @@ describe("refusals", () => {
   it("keeps between 1 and 10 sessions", async () => {
     await expect(edit(() => [])).rejects.toThrow(RuleError);
     await expect(
-      edit((draft) => [...draft, ...Array(8).fill({ name: "X" })]),
+      edit((draft) => [...draft, ...Array(8).fill({ name: "X", color: 0 })]),
     ).rejects.toThrow(/10 sessions at most/);
   });
 
   it("saves nothing when one part is refused", async () => {
     await expect(
-      edit((draft) => [...draft, { id: draft[0].id, name: "twice" }]),
+      edit((draft) => [...draft, { id: draft[0].id, name: "twice", color: 0 }]),
     ).rejects.toThrow(RuleError);
     const open = await listOpenSessions(ctx.db, phase);
     await expect(
@@ -213,7 +276,7 @@ describe("refusals", () => {
           phaseId: phase,
           name: "Renamed",
           startDate: START,
-          sessions: [{ name: "Z" }],
+          sessions: [{ name: "Z", color: 0 }],
           base: open.slice(1),
         },
         TODAY,

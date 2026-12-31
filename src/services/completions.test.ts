@@ -113,7 +113,7 @@ describe("check and uncheck", () => {
 
   it("refuses a session that is not in today's list", async () => {
     const open = await listOpenSessions(ctx.db, phase);
-    const list = open.map((s) => ({ id: s.id, name: s.name }));
+    const list = open.map(({ id, name, color }) => ({ id, name, color }));
     await savePhaseEdit(
       ctx.db,
       {
