@@ -6,7 +6,7 @@
 import { databaseEnv, type EnvSource } from "@/lib/env";
 
 /** The pooled and the direct host of a Neon branch differ only by `-pooler`. */
-function normaliseHost(host: string): string {
+export function normaliseHost(host: string): string {
   return host
     .trim()
     .toLowerCase()

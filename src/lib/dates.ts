@@ -143,6 +143,20 @@ export function formatDayRange(from: string, to: string): string {
   return `${start} to ${formatShortDay(to)}`;
 }
 
+/**
+ * When a backup was made: the exact instant for the file, and the clock of the
+ * PC (`2026-12-31_14-05-09`) for its name.
+ */
+export function backupStamp(now: Date) {
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  return {
+    createdAt: now.toISOString(),
+    fileName: localNow(timeZone, now)
+      .dateTime.replace(" ", "_")
+      .replaceAll(":", "-"),
+  };
+}
+
 /** "07:02" of a local date and time. */
 export function formatTime(dateTime: string): string {
   return dateTime.slice(11, 16);
