@@ -10,6 +10,9 @@
 const CACHE = `br-${VERSION}`;
 const PAGES = ["/", "/phases", "/phases/new", OFFLINE];
 const PUBLIC_FILES = ["/favicon.ico", "/manifest.webmanifest"];
+// In any folder under static/ (Vercel adds immutable/), with its query if any.
+const FILES = /static\/[^"'\s\\)?#]+\.(?:js|css|woff2?)(?:\?[^"'\s\\)#]*)?/g;
+const WAIT = 8000;
 
 const isStatic = (path) => path.startsWith("/_next/static/");
 const isPublicFile = (path) =>
@@ -34,10 +37,14 @@ async function keep() {
   const cache = await caches.open(CACHE);
   const html = await response.clone().text();
   const files = new Set(
-    [...html.matchAll(/static\/(?:chunks|media)\/[\w.~-]+/g)].map(
-      (match) => `/_next/${match[0]}`,
+    [...html.matchAll(FILES)].map(
+      (match) => `/_next/${match[0].replaceAll("&amp;", "&")}`,
     ),
   );
+  // Without its scripts the page would stay on "Loading…".
+  if (![...files].some((url) => url.split("?")[0].endsWith(".js"))) {
+    throw new Error("Not kept: no script in the offline page");
+  }
   await Promise.all(
     [...files].map(async (url) => {
       if (!(await cache.match(url))) await put(cache, url);
@@ -79,7 +86,7 @@ self.addEventListener("message", (event) => {
 });
 
 async function cacheFirst(request) {
-  const kept = await caches.match(request);
+  const kept = await caches.match(request, { ignoreVary: true });
   if (kept) return kept;
   const response = await fetch(request);
   if (isGood(response)) {
@@ -89,15 +96,24 @@ async function cacheFirst(request) {
   return response;
 }
 
-/** An answer of the server, good or not, is passed on as it is. */
+/**
+ * An answer of the server, good or not, is passed on as it is. Without one after
+ * 8 seconds, the offline page is shown.
+ */
 async function page(request) {
+  const network = fetch(request);
+  let timer;
+  const late = new Promise((resolve) => (timer = setTimeout(resolve, WAIT)));
   try {
-    return await fetch(request);
-  } catch (error) {
-    const kept = await caches.match(OFFLINE, { ignoreVary: true });
-    if (kept) return kept;
-    throw error;
+    const response = await Promise.race([network, late]);
+    if (response) return response;
+  } catch {
+    // No network: the same as no answer.
+  } finally {
+    clearTimeout(timer);
   }
+  // With nothing kept, the network is all there is.
+  return (await caches.match(OFFLINE, { ignoreVary: true })) ?? network;
 }
 
 self.addEventListener("fetch", (event) => {
