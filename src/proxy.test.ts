@@ -60,6 +60,10 @@ describe("proxy", () => {
     for (const url of [
       "/_next/static/chunks/a.js",
       "/icons/icon.svg",
+      "/icons/icon-192.png",
+      "/icons/icon-512.png",
+      "/icons/icon-maskable-512.png",
+      "/icons/apple-icon-180.png",
       "/favicon.ico",
       "/manifest.webmanifest",
     ]) {

@@ -55,7 +55,5 @@ export async function countForYesterdayAction(input: unknown) {
 
 export async function saveDayAction(input: unknown) {
   await requireAccess();
-  return write(dayEditInput, input, (db, data, now) =>
-    saveDay(db, data, now.day),
-  );
+  return write(dayEditInput, input, (db, data, now) => saveDay(db, data, now));
 }

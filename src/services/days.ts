@@ -2,7 +2,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { completions } from "@/db/schema";
-import { formatTime } from "@/lib/dates";
+import { formatTime, type LocalNow } from "@/lib/dates";
 import type { DayEditInput } from "@/lib/day-input";
 import { listOfDay, phaseOn } from "./completions";
 import { RuleError } from "./errors";
@@ -62,11 +62,16 @@ export async function getDayDetail(db: Db, day: string): Promise<DayDetail> {
 /**
  * E-14: applies the changed rows in one transaction. A time that was not changed
  * keeps its full `done_at`, a new time is set on the day itself, an empty one is
- * saved as null.
+ * saved as null. On today, a time cannot be later than now; "now" is the server
+ * clock in the time zone of the device.
  */
-export async function saveDay(db: Db, input: DayEditInput, today: string) {
+export async function saveDay(db: Db, input: DayEditInput, now: LocalNow) {
   const { day, changes } = input;
-  if (day > today) throw new RuleError("A day to come cannot be edited.");
+  if (day > now.day) throw new RuleError("A day to come cannot be edited.");
+  const minute = formatTime(now.dateTime);
+  if (day === now.day && changes.some((c) => c.checked && c.time > minute)) {
+    throw new RuleError(`A time cannot be later than now (${minute}).`);
+  }
 
   await db.transaction(async (tx) => {
     const list = await listOfDay(tx, day);

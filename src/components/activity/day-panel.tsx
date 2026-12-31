@@ -16,6 +16,7 @@ import type { DayEditInput } from "@/lib/day-input";
 import { plural } from "@/lib/graph";
 import { level } from "@/lib/levels";
 import type { DayDetail, DaySession } from "@/services/days";
+import { closeDay } from "./day-history";
 
 function Dot({ color }: { color: number }) {
   return (
@@ -48,6 +49,12 @@ export function DayPanel({
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
   }, []);
+
+  const close = () => closeDay(router, closeHref);
+  const leave = (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    close();
+  };
 
   const rows = edit?.rows ?? sessions;
   const done = rows.filter((s) => s.checked).length;
@@ -100,6 +107,7 @@ export function DayPanel({
         href={closeHref}
         replace
         scroll={false}
+        onNavigate={leave}
         aria-hidden="true"
         tabIndex={-1}
         className="fixed inset-0 z-30 bg-black/60 lg:hidden"
@@ -109,7 +117,7 @@ export function DayPanel({
         onKeyDown={(event) => {
           if (event.key !== "Escape" || saving) return;
           if (edit) stop();
-          else router.replace(closeHref, { scroll: false });
+          else close();
         }}
         className="bg-surface lg:bg-page fixed inset-x-0 bottom-0 z-40 flex max-h-[80dvh] flex-col gap-3 overflow-y-auto overscroll-contain rounded-t-2xl border-t p-4 lg:static lg:z-auto lg:max-h-none lg:min-h-0 lg:flex-1 lg:rounded-none lg:border-0 lg:p-0.5"
       >
@@ -117,80 +125,85 @@ export function DayPanel({
           aria-hidden="true"
           className="bg-border mx-auto h-1 w-10 shrink-0 rounded-full lg:hidden"
         />
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <h3
-              id="day-title"
-              ref={title}
-              tabIndex={-1}
-              className="text-lg font-semibold outline-none lg:text-base"
-            >
-              {formatLongDay(day)}
-            </h3>
-            <p className="text-muted flex items-center gap-2 text-sm">
-              {phaseName === null ? (
-                "No phase that day"
-              ) : (
+        <div className="lg:bg-page flex shrink-0 flex-col gap-3 lg:sticky lg:top-0 lg:z-10">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div>
+              <h3
+                id="day-title"
+                ref={title}
+                tabIndex={-1}
+                className="text-lg font-semibold outline-none lg:text-base"
+              >
+                {formatLongDay(day)}
+              </h3>
+              <p className="text-muted flex items-center gap-2 text-sm">
+                {phaseName === null ? (
+                  "No phase that day"
+                ) : (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="size-3 shrink-0 rounded-[3px] border border-white/5"
+                      style={{
+                        backgroundColor: levelColor(level(done, rows.length)),
+                      }}
+                    />
+                    {done} of {plural(rows.length, "session")} in {phaseName}
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {edit ? (
                 <>
-                  <span
-                    aria-hidden="true"
-                    className="size-3 shrink-0 rounded-[3px] border border-white/5"
-                    style={{
-                      backgroundColor: levelColor(level(done, rows.length)),
-                    }}
-                  />
-                  {done} of {plural(rows.length, "session")} in {phaseName}
-                </>
-              )}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {edit ? (
-              <>
-                <button
-                  type="button"
-                  className={greyButton}
-                  disabled={saving}
-                  onClick={stop}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className={primaryButton}
-                  disabled={saving}
-                  onClick={save}
-                >
-                  {saving ? "Saving…" : "Save"}
-                </button>
-              </>
-            ) : (
-              <>
-                {phaseName !== null && (
                   <button
                     type="button"
                     className={greyButton}
-                    onClick={() => setEdit({ from: sessions, rows: sessions })}
+                    disabled={saving}
+                    onClick={stop}
                   >
-                    Edit day
+                    Cancel
                   </button>
-                )}
-                <Link
-                  href={closeHref}
-                  replace
-                  scroll={false}
-                  className="text-link flex h-11 items-center px-3 text-sm sm:h-8"
-                >
-                  Close
-                </Link>
-              </>
-            )}
+                  <button
+                    type="button"
+                    className={primaryButton}
+                    disabled={saving}
+                    onClick={save}
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+                </>
+              ) : (
+                <>
+                  {phaseName !== null && (
+                    <button
+                      type="button"
+                      className={greyButton}
+                      onClick={() =>
+                        setEdit({ from: sessions, rows: sessions })
+                      }
+                    >
+                      Edit day
+                    </button>
+                  )}
+                  <Link
+                    href={closeHref}
+                    replace
+                    scroll={false}
+                    onNavigate={leave}
+                    className="text-link flex h-11 items-center px-3 text-sm sm:h-8"
+                  >
+                    Close
+                  </Link>
+                </>
+              )}
+            </div>
           </div>
-        </div>
 
-        <p role="alert" className="text-danger text-sm empty:hidden">
-          {error}
-        </p>
+          <p role="alert" className="text-danger text-sm empty:hidden">
+            {error}
+          </p>
+        </div>
 
         {rows.length > 0 && (
           <ul className="shrink-0 divide-y rounded-md border">

@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { completions } from "@/db/schema";
+import { localNow } from "@/lib/dates";
 import { createTestDb } from "@/test/db";
 import { addSample, check, clearDb } from "@/test/phases";
 import { getDayDetail, saveDay } from "./days";
@@ -10,6 +11,7 @@ import { listSessions } from "./sessions";
 const START = "2026-10-12";
 const PAST = "2026-12-28";
 const TODAY = "2026-12-30";
+const NOW = { day: TODAY, dateTime: `${TODAY} 14:30:20` };
 
 let ctx: Awaited<ReturnType<typeof createTestDb>>;
 let phase: string;
@@ -32,7 +34,7 @@ const save = (name: string, checked: boolean, time = "", day = PAST) =>
   saveDay(
     ctx.db,
     { day, changes: [{ sessionId: ids[name], checked, time }] },
-    TODAY,
+    NOW,
   );
 
 const stored = async (name: string, day = PAST) =>
@@ -131,9 +133,54 @@ describe("edit a past day", () => {
             { sessionId: crypto.randomUUID(), checked: true, time: "" },
           ],
         },
-        TODAY,
+        NOW,
       ),
     ).rejects.toThrow(RuleError);
     expect(await stored("A")).toEqual([]);
+  });
+});
+
+describe("a time on today", () => {
+  it("can be now, to the minute", async () => {
+    await save("A", true, "14:30", TODAY);
+    expect(await stored("A", TODAY)).toEqual([`${TODAY} 14:30:00`]);
+  });
+
+  it("cannot be later than now", async () => {
+    await expect(save("A", true, "14:31", TODAY)).rejects.toThrow(
+      "A time cannot be later than now (14:30).",
+    );
+    expect(await stored("A", TODAY)).toEqual([]);
+  });
+
+  it("saves nothing if one of the times is later", async () => {
+    const changes = [
+      { sessionId: ids.A, checked: true, time: "08:00" },
+      { sessionId: ids.B, checked: true, time: "23:00" },
+    ];
+    await expect(saveDay(ctx.db, { day: TODAY, changes }, NOW)).rejects.toThrow(
+      RuleError,
+    );
+    expect(await stored("A", TODAY)).toEqual([]);
+  });
+
+  it("can be left empty", async () => {
+    await save("A", true, "", TODAY);
+    expect(await stored("A", TODAY)).toEqual([null]);
+  });
+
+  it("does not limit a past day", async () => {
+    await save("A", true, "23:59");
+    expect(await stored("A")).toEqual([`${PAST} 23:59:00`]);
+  });
+
+  it("is compared with the clock of the device's time zone", async () => {
+    const instant = new Date(`${TODAY}T12:00:00Z`);
+    const changes = [{ sessionId: ids.A, checked: true, time: "13:30" }];
+    const at = (zone: string) =>
+      saveDay(ctx.db, { day: TODAY, changes }, localNow(zone, instant));
+    await expect(at("UTC")).rejects.toThrow(RuleError);
+    await at("Africa/Lubumbashi"); // 14:00 there
+    expect(await stored("A", TODAY)).toEqual([`${TODAY} 13:30:00`]);
   });
 });
