@@ -15,6 +15,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
+    "icons": "tsx scripts/icons.ts",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "build:vercel": "npm run db:migrate && next build"
   },
@@ -38,6 +39,7 @@
     "eslint-config-next": "16.5.3",
     "eslint-config-prettier": "10.2.0",
     "prettier": "3.10.3",
+    "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.18",
     "typescript": "6.0.3",
