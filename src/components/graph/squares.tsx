@@ -14,6 +14,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { showDay } from "@/components/activity/day-history";
 import { addDays } from "@/lib/dates";
 import { monthLabels, squareText, weekColumns, WEEKS } from "@/lib/graph";
 import { type Level, level } from "@/lib/levels";
@@ -48,7 +49,7 @@ export function Squares({
   const router = useRouter();
   // The outline shows at once; the detail of the day follows.
   const [selected, select] = useOptimistic(query.day);
-  const [, startTransition] = useTransition();
+  const [opening, startTransition] = useTransition();
   const opened = useRef(query.day);
   const [focusDay, setFocusDay] = useState<string>();
   const [tip, setTip] = useState<Tip>();
@@ -98,7 +99,7 @@ export function Squares({
     hide();
     startTransition(() => {
       select(day);
-      router.replace(overviewHref({ ...query, day }), { scroll: false });
+      showDay(router, overviewHref({ ...query, day }), Boolean(query.day));
     });
   };
 
@@ -184,6 +185,22 @@ export function Squares({
           </div>
         </div>
       </div>
+
+      {/* Until the day is on screen: the database takes a moment. */}
+      <p
+        role="status"
+        className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center"
+      >
+        {opening && (
+          <span className="bg-border flex items-center gap-2 rounded-md px-3 py-2">
+            <span
+              aria-hidden="true"
+              className="border-muted border-t-text size-3.5 animate-spin rounded-full border-2"
+            />
+            Loading…
+          </span>
+        )}
+      </p>
 
       {tip && tipDay && (
         <div
