@@ -1,3 +1,4 @@
+import { sessionColor } from "@/lib/session-colors";
 /** A read-only list of sessions with their colours. */
 export function SessionNames({
   sessions,
@@ -14,9 +15,7 @@ export function SessionNames({
           <span
             aria-hidden="true"
             className="size-2.5 shrink-0 rounded-full"
-            style={{
-              backgroundColor: `var(--color-session-${session.color})`,
-            }}
+            style={{ backgroundColor: sessionColor(session.color).hex }}
           />
           {session.name}
         </li>

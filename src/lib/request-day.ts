@@ -15,3 +15,8 @@ export async function requestNow(): Promise<LocalNow> {
 export async function requestToday(): Promise<string> {
   return (await requestNow()).day;
 }
+
+/** A new number at each render of a page: the device reads the data again. */
+export function renderStamp(): number {
+  return Date.now();
+}

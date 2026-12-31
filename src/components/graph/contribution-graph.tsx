@@ -4,13 +4,13 @@
  * The graph, its title, the year buttons and the streak line. Today follows the
  * checkboxes; the other days are what the server read.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { useToday } from "@/components/today/today-state";
 import { plural } from "@/lib/graph";
 import { level } from "@/lib/levels";
 import type { OverviewQuery } from "@/lib/overview-url";
 import { streakLine, totalSessions } from "@/lib/stats";
-import type { GraphView } from "@/services/graph";
+import type { GraphView } from "@/lib/views";
 import { levelColor, Squares } from "./squares";
 
 export function ContributionGraph({

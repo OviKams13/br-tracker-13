@@ -2,9 +2,7 @@
  * How a day opens and closes in the history of the browser. On a phone the sheet
  * gets an entry of its own, so that Back closes it and stays on the Overview.
  */
-import type { useRouter } from "next/navigation";
-
-type Router = ReturnType<typeof useRouter>;
+import type { Navigate as Router } from "@/components/offline/use-navigate";
 
 /** True while the entry under the current one is the Overview without the day. */
 let pushed = false;

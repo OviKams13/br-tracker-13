@@ -20,7 +20,9 @@ export function TimeZoneCookie() {
     if (document.cookie.split("; ").includes(cookie)) return;
     document.cookie = `${cookie}; path=/; max-age=${ONE_YEAR_SECONDS}; samesite=lax`;
     // Without the check, a browser that blocks cookies would refresh forever.
-    if (document.cookie.split("; ").includes(cookie)) router.refresh();
+    if (navigator.onLine && document.cookie.split("; ").includes(cookie)) {
+      router.refresh();
+    }
   }, [router]);
 
   return null;

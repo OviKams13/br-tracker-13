@@ -1,11 +1,12 @@
 /** The activity by day, newest first, with the phase changes (F9). */
-import Link from "next/link";
+import { sessionColor } from "@/lib/session-colors";
+import Link from "@/components/link";
 import { greyButton } from "@/components/buttons";
 import { CheckIcon, PhasesIcon } from "@/components/icons";
 import { formatLongDay, formatTime } from "@/lib/dates";
 import { plural } from "@/lib/graph";
 import { changeText } from "@/lib/phase-rules";
-import type { Activity, ActivityDay } from "@/services/activity";
+import type { Activity, ActivityDay } from "@/lib/views";
 
 /** A round icon on the vertical line, and its content beside it. */
 function Entry({
@@ -48,9 +49,7 @@ function Day({ day, changes, phaseName, checks }: ActivityDay) {
                   <span
                     aria-hidden="true"
                     className="size-2 shrink-0 rounded-full"
-                    style={{
-                      backgroundColor: `var(--color-session-${check.color})`,
-                    }}
+                    style={{ backgroundColor: sessionColor(check.color).hex }}
                   />
                   <span className="min-w-0 flex-1 break-words">
                     {check.name}

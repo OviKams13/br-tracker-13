@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import { OverviewIcon, PhasesIcon } from "./icons";
 
 const TABS = [
@@ -11,9 +12,16 @@ const TABS = [
 
 export function NavTabs() {
   const pathname = usePathname();
+  // The kept offline page was rendered for another address. React keeps such
+  // attributes when it takes over, so the tabs are drawn again then.
+  const hydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   return (
-    <nav className="flex gap-2 px-2 sm:px-4">
+    <nav key={String(hydrated)} className="flex gap-2 px-2 sm:px-4">
       {TABS.map(({ href, label, Icon }) => {
         const active =
           href === "/" ? pathname === "/" : pathname.startsWith(href);

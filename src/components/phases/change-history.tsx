@@ -1,6 +1,6 @@
 import { formatShortDay } from "@/lib/dates";
 import { changeText } from "@/lib/phase-rules";
-import type { Change } from "@/services/overview";
+import type { Change } from "@/lib/views";
 
 export function ChangeHistory({ changes }: { changes: Change[] }) {
   return (

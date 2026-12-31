@@ -7,15 +7,8 @@ import type { LocalNow } from "@/lib/dates";
 import { dayEditInput } from "@/lib/day-input";
 import { requireAccess } from "@/lib/guard";
 import { requestNow } from "@/lib/request-day";
-import {
-  checkSession,
-  countForYesterday,
-  uncheckSession,
-} from "@/services/completions";
 import { saveDay } from "@/services/days";
 import { RuleError } from "@/services/errors";
-
-const sessionId = z.uuid();
 
 /** Validates, runs `work`, and turns a refused rule into a message. */
 async function write<T>(
@@ -36,21 +29,6 @@ async function write<T>(
   // Also after a refusal: the page was showing something out of date.
   refresh();
   return { error };
-}
-
-export async function checkSessionAction(input: unknown) {
-  await requireAccess();
-  return write(sessionId, input, checkSession);
-}
-
-export async function uncheckSessionAction(input: unknown) {
-  await requireAccess();
-  return write(sessionId, input, uncheckSession);
-}
-
-export async function countForYesterdayAction(input: unknown) {
-  await requireAccess();
-  return write(sessionId, input, countForYesterday);
 }
 
 export async function saveDayAction(input: unknown) {

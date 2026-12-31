@@ -15,13 +15,17 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (request.method === "GET" || request.method === "HEAD") {
+  // `fetch` would follow a redirect and read the access page as data.
+  const page = !request.nextUrl.pathname.startsWith("/api/");
+  if (page && (request.method === "GET" || request.method === "HEAD")) {
     return NextResponse.redirect(new URL(ACCESS_PATH, request.url));
   }
   return new NextResponse("Access denied", { status: 401 });
 }
 
-// Public: the files of Next.js, the icons and the manifest.
+// Public: the files of Next.js, the icons, the manifest and the service worker.
 export const config = {
-  matcher: ["/((?!_next/|icons/|favicon\\.ico$|manifest\\.webmanifest$).*)"],
+  matcher: [
+    "/((?!_next/|icons/|favicon\\.ico$|manifest\\.webmanifest$|sw\\.js$).*)",
+  ],
 };

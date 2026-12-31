@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { NewPhaseForm } from "@/components/phases/new-phase-form";
 import { withDb } from "@/db/client";
 import { addDays } from "@/lib/dates";
@@ -17,7 +17,10 @@ export default async function NewPhasePage() {
     const phase = await latestPhase(db);
     if (!phase) return null;
     const list = await listOpenSessions(db, phase.id);
-    return { ...phase, sessions: list.map((s) => s.name) };
+    return {
+      ...phase,
+      sessions: list.map(({ name, color }) => ({ name, color })),
+    };
   });
 
   const planned = previous !== null && previous.startDate > today;

@@ -6,12 +6,14 @@
  */
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useOffline } from "@/components/offline/store";
 import { secondsUntilNextDay } from "@/lib/dates";
 
 const TICK_MS = 5_000;
 
 export function DayRefresh({ now }: { now: string }) {
   const router = useRouter();
+  const offline = useOffline();
 
   useEffect(() => {
     // Only the time elapsed on the device is used, never its date: a wrong
@@ -19,7 +21,8 @@ export function DayRefresh({ now }: { now: string }) {
     const due = Date.now() + secondsUntilNextDay(now) * 1000;
     const read = () => {
       // Without a connection, a refresh would leave the app for an error page.
-      if (document.visibilityState === "visible" && navigator.onLine) {
+      const visible = document.visibilityState === "visible";
+      if (visible && navigator.onLine && !offline) {
         router.refresh();
       }
     };
@@ -33,7 +36,7 @@ export function DayRefresh({ now }: { now: string }) {
       document.removeEventListener("visibilitychange", read);
       window.removeEventListener("online", read);
     };
-  }, [now, router]);
+  }, [now, offline, router]);
 
   return null;
 }

@@ -1,6 +1,6 @@
 import { ChevronIcon } from "@/components/icons";
 import { formatDayRange } from "@/lib/dates";
-import type { PhaseSummary } from "@/services/overview";
+import type { PhaseSummary } from "@/lib/views";
 import { SessionNames } from "./session-names";
 
 /** Each row opens on the list of the last day of the phase. */
